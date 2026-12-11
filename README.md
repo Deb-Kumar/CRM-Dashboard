@@ -46,6 +46,31 @@ Automatically syncs every posted transaction (via Google Apps Script Web App Web
 - **Exports**: Streamed **PDF**, **CSV**, and **Excel (`.xlsx`)** downloads for transactions, client statements, account statements, and P&L reports.
 - **Bank Reconciliation**: Match system ledger transactions against bank statements and track unmatched/missing items.
 
+### Company Treasury, Security & Governance
+- **Multi-Account Treasury**: Manage Bank, Cash, and Other financial accounts with opening balances, direct balance additions, inter-account transfers, and account-wise statements.
+- **Dynamic Custom Staff Roles**: Create custom staff roles saved in MongoDB with granular permission toggles (including one-click Grant All / Revoke All).
+- **Authentication & Security**: JWT access tokens + rotating HTTP-only refresh tokens with reuse detection, bcrypt password hashing, Zod request validation, rate limiting, and backend-enforced client isolation.
+- **Maker-Checker & Audit Logs**: Configurable approval thresholds, self-approval prevention, in-app notifications, and immutable audit logs tracking sensitive actions.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  UI["React + Vite + Tailwind UI<br/>(Admin / Accounts / Client)"] -->|"REST API + JWT<br/>(2s Auto-Sync)"| API["Express.js API Gateway<br/>(Auth, RBAC, Zod Validation)"]
+  API --> Services["Modular Domain Services<br/>(Deposits, Bookings, Wallets, Reports)"]
+  Services -->|"Atomic Session"| Ledger["Double-Entry Ledger Engine<br/>(Balanced Debits = Credits)"]
+  Ledger -->|"ACID Transactions"| DB[("MongoDB Replica Set<br/>Ledger, Wallets, Accounts, Audit Logs")]
+  Ledger -->|"Post-Commit Hook"| Sheets["Google Sheets Sync Service<br/>(Apps Script Webhook / Service Account)"]
+  Sheets --> GSheet["Google Spreadsheet<br/>(All Transactions Matrix + Transaction Log)"]
+```
+
+- **Presentation Layer (`client/`)**: Feature-modular React 18 SPA with TanStack Query for real-time data synchronization, role-aware layouts, and responsive tables/modals.
+- **API & Security Layer (`server/src/middleware/`)**: Express middleware enforcing JWT verification, role/permission checks (`requireRole`, `requirePermission`), client ownership scoping (`resolveClientScope`), and centralized error handling.
+- **Financial Core (`server/src/modules/ledger/`)**: All balance-affecting operations flow through `ledgerService.postTransaction()` inside `runInTransaction()`, guaranteeing balanced journal entries and atomic wallet/account updates.
+- **External Sync (`server/src/modules/google-sheets/`)**: Registered via `registerPostCommitHook()` so Google Sheets updates only after MongoDB commits, keeping accounting operations fast and fault-tolerant.
+
 ---
 
 ## Tech Stack
